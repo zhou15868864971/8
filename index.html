@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>萌甜烘焙 - 点单系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+        
+        * {
+            font-family: 'Noto Sans SC', sans-serif;
+        }
+        
+        :root {
+            --primary: #d4a574;
+            --secondary: #f5e6d3;
+            --accent: #e8a87c;
+            --text: #5d4e37;
+            --bg: #faf6f1;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #fdf6ec 0%, #f5e6d3 100%);
+            min-height: 100vh;
+        }
+        
+        .glass-card {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(212, 165, 116, 0.2);
+        }
+        
+        .category-btn {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .category-btn.active {
+            background: linear-gradient(135deg, #d4a574, #e8a87c);
+            color: white;
+            transform: scale(1.05);
+            box-shadow: 0 4px 15px rgba(212, 165, 116, 0.4);
+        }
+        
+        .product-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .product-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(212, 165, 116, 0.2);
+        }
+        
+        .add-btn {
+            background: linear-gradient(135deg, #d4a574, #e8a87c);
+            transition: all 0.2s ease;
+        }
+        
+        .add-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 15px rgba(212, 165, 116, 0.5);
+        }
+        
+        .add-btn:active {
+            transform: scale(0.95);
+        }
+        
+        .cart-badge {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        
+        .cart-sidebar {
+            transform: translateX(100%);
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .cart-sidebar.open {
+            transform: translateX(0);
+        }
+        
+        .overlay {
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+        
+        .overlay.show {
+            opacity: 1;
+            visibility: visible;
+        }
+        
+        .toast {
+            animation: slideIn 0.3s ease, slideOut 0.3s ease 2.7s;
+        }
+        
+        @keyframes slideIn {
+            from { transform: translateY(-20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        
+        @keyframes slideOut {
+            from { transform: translateY(0); opacity: 1; }
+            to { transform: translateY(-20px); opacity: 0; }
+        }
+        
+        .header-decoration {
+            background: linear-gradient(90deg, transparent, rgba(212, 165, 116, 0.3), transparent);
+        }
+        
+        .quantity-input {
+            -moz-appearance: textfield;
+        }
+        
+        .quantity-input::-webkit-outer-spin-button,
+        .quantity-input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        
+        .special-badge {
+            background: linear-gradient(135deg, #ff6b6b, #ee5a5a);
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            color: white;
+        }
+        
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+        
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="pb-24">
+    <!-- Header -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md shadow-sm">
+        <div class="header-decoration h-1"></div>
+        <div class="max-w-lg mx-auto px-4 py-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h1 class="text-2xl font-bold" style="color: #d4a574;">
+                        <i class="fas fa-cookie-bite mr-2"></i>萌甜烘焙
+                    </h1>
+                    <p class="text-sm text-gray-500 mt-1">
+                        <i class="fas fa-heart text-red-400 mr-1"></i>
+                        新鲜手作 · 每日现烤
+                    </p>
+                </div>
+                <button onclick="toggleCart()" class="relative p-3 rounded-full bg-gradient-to-br from-amber-100 to-orange-100 hover:from-amber-200 hover:to-orange-200 transition-all">
+                    <i class="fas fa-shopping-cart text-amber-600 text-xl"></i>
+                    <span id="cartCount" class="cart-badge absolute -top-1 -right-1 bg-red-500 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center font-bold hidden">0</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Category Navigation -->
+    <nav class="sticky top-20 z-20 bg-white/80 backdrop-blur-md py-3 shadow-sm">
+        <div class="max-w-lg mx-auto px-4">
+            <div id="categoryNav" class="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+                <!-- Categories will be inserted here -->
+            </div>
+        </div>
+    </nav>
+
+    <!-- Product List -->
+    <main class="max-w-lg mx-auto px-4 py-4">
+        <div id="productList" class="grid gap-4">
+            <!-- Products will be inserted here -->
+        </div>
+    </main>
+
+    <!-- Floating Cart Button (Mobile) -->
+    <button onclick="toggleCart()" id="floatingCart" class="fixed bottom-6 right-6 z-40 bg-gradient-to-br from-amber-500 to-orange-500 text-white p-4 rounded-full shadow-lg hover:shadow-xl transition-all hidden">
+        <i class="fas fa-shopping-cart text-xl"></i>
+        <span id="floatingCartCount" class="absolute -top-2 -right-2 bg-red-500 text-white text-sm w-7 h-7 rounded-full flex items-center justify-center font-bold">0</span>
+        <span id="floatingCartTotal" class="absolute -bottom-2 -left-4 bg-green-600 text-white text-xs px-2 py-1 rounded-full">¥0</span>
+    </button>
+
+    <!-- Cart Sidebar -->
+    <div id="cartOverlay" class="overlay fixed inset-0 bg-black/50 z-40" onclick="toggleCart()"></div>
+    <aside id="cartSidebar" class="cart-sidebar fixed top-0 right-0 w-full max-w-md h-full bg-white z-50 shadow-2xl">
+        <div class="flex flex-col h-full">
+            <!-- Cart Header -->
+            <div class="p-4 border-b border-amber-100 bg-gradient-to-r from-amber-50 to-orange-50">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xl font-bold text-amber-800">
+                        <i class="fas fa-shopping-basket mr-2"></i>购物车
+                    </h2>
+                    <button onclick="toggleCart()" class="p-2 hover:bg-amber-100 rounded-full transition-colors">
+                        <i class="fas fa-times text-gray-500"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Cart Items -->
+            <div id="cartItems" class="flex-1 overflow-y-auto p-4 space-y-3">
+                <div id="emptyCart" class="text-center py-12">
+                    <i class="fas fa-shopping-basket text-6xl text-amber-200 mb-4"></i>
+                    <p class="text-gray-400">购物车空空如也~</p>
+                    <p class="text-sm text-gray-400 mt-2">快去挑选美味吧！</p>
+                </div>
+            </div>
+            
+            <!-- Customer Info -->
+            <div id="customerForm" class="p-4 border-t border-amber-100 bg-amber-50/50 hidden">
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">
+                            <i class="fas fa-user mr-1 text-amber-500"></i>称呼
+                        </label>
+                        <input type="text" id="customerName" placeholder="怎么称呼您？" 
+                               class="w-full px-3 py-2 border border-amber-200 rounded-lg focus:ring-2 focus:ring-amber-400 focus:border-amber-400 outline-none transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">
+                            <i class="fas fa-phone mr-1 text-amber-500"></i>电话
+                        </label>
+                        <input type="tel" id="customerPhone" placeholder="方便联系取餐" 
+                               class="w-full px-3 py-2 border border-amber-200 rounded-lg focus:ring-2 focus:ring-amber-400 focus:border-amber-400 outline-none transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">
+                            <i class="fas fa-clock mr-1 text-amber-500"></i>取餐时间
+                        </label>
+                        <select id="pickupTime" 
+                                class="w-full px-3 py-2 border border-amber-200 rounded-lg focus:ring-2 focus:ring-amber-400 focus:border-amber-400 outline-none transition-all">
+                            <option value="尽快">尽快 / 现在</option>
+                            <option value="15分钟后">15分钟后</option>
+                            <option value="30分钟后">30分钟后</option>
+                            <option value="1小时后">1小时后</option>
+                            <option value="下午">下午取</option>
+                            <option value="明天">明天</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">
+                            <i class="fas fa-comment mr-1 text-amber-500"></i>备注
+                        </label>
+                        <textarea id="customerNote" placeholder="有什么特殊需求吗？" rows="2"
+                                  class="w-full px-3 py-2 border border-amber-200 rounded-lg focus:ring-2 focus:ring-amber-400 focus:border-amber-400 outline-none transition-all resize-none"></textarea>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Cart Footer -->
+            <div id="cartFooter" class="p-4 border-t border-amber-100 bg-white">
+                <div class="flex items-center justify-between mb-4">
+                    <span class="text-gray-600">共 <span id="totalCount" class="font-bold text-amber-600">0</span> 件</span>
+                    <div class="text-right">
+                        <span class="text-gray-500 text-sm">合计</span>
+                        <span id="totalPrice" class="text-2xl font-bold text-red-500 ml-2">¥0</span>
+                    </div>
+                </div>
+                <button onclick="submitOrder()" id="submitBtn" 
+                        class="w-full py-4 bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold rounded-xl shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                        disabled>
+                    <i class="fas fa-paper-plane mr-2"></i>提交订单
+                </button>
+                <p class="text-center text-xs text-gray-400 mt-2">
+                    <i class="fas fa-info-circle mr-1"></i>点击提交订单即可发送给店主
+                </p>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Toast -->
+    <div id="toast" class="fixed top-24 left-1/2 transform -translate-x-1/2 z-50 hidden">
+        <div class="bg-green-500 text-white px-6 py-3 rounded-full shadow-lg flex items-center gap-2">
+            <i class="fas fa-check-circle"></i>
+            <span id="toastMessage">添加成功</span>
+        </div>
+    </div>
+
+    <!-- Order Confirmation Modal -->
+    <div id="orderModal" class="fixed inset-0 z-50 hidden">
+        <div class="absolute inset-0 bg-black/50" onclick="closeOrderModal()"></div>
+        <div class="absolute inset-x-4 top-1/2 -translate-y-1/2 max-w-md mx-auto bg-white rounded-2xl shadow-2xl overflow-hidden">
+            <div class="bg-gradient-to-r from-green-400 to-emerald-500 p-6 text-center">
+                <i class="fas fa-check-circle text-6xl text-white mb-2"></i>
+                <h3 class="text-2xl font-bold text-white">订单已提交！</h3>
+            </div>
+            <div class="p-6">
+                <p class="text-center text-gray-600 mb-4">您的订单已发送给店主，请等待确认~</p>
+                <div id="orderSummary" class="bg-amber-50 rounded-xl p-4 mb-4 max-h-60 overflow-y-auto">
+                    <!-- Order summary will be inserted here -->
+                </div>
+                <div class="space-y-3">
+                    <button onclick="sendWechat(event)" class="w-full py-3 bg-green-500 hover:bg-green-600 text-white font-medium rounded-xl transition-colors">
+                        <i class="fab fa-weixin mr-2"></i>推送到微信
+                    </button>
+                    <button onclick="copyOrder()" class="w-full py-3 bg-amber-100 hover:bg-amber-200 text-amber-700 font-medium rounded-xl transition-colors">
+                        <i class="fas fa-copy mr-2"></i>复制订单
+                    </button>
+                    <button onclick="sendEmail()" class="w-full py-3 bg-blue-100 hover:bg-blue-200 text-blue-700 font-medium rounded-xl transition-colors">
+                        <i class="fas fa-envelope mr-2"></i>发送邮件
+                    </button>
+                    <button onclick="closeOrderModal()" class="w-full py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium rounded-xl transition-colors">
+                        完成
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Menu Data
+        const menuData = {
+            categories: [
+                { id: 'egg_tart', name: '蛋挞', icon: 'fa-egg', note: '4个起卖' },
+                { id: 'steam_bread', name: '馒头包子', icon: 'fa-bread-slice', note: '' },
+                { id: 'toast', name: '吐司类', icon: 'fa-bread-loaf', note: '' },
+                { id: 'cake_roll', name: '蛋糕卷', icon: 'fa-roll-soap', note: '' },
+                { id: 'bread_small', name: '小餐包', icon: 'fa-cookie', note: '6个起售' },
+                { id: 'cake', name: '小蛋糕', icon: 'fa-birthday-cake', note: '' },
+                { id: 'cookie', name: '小饼干', icon: 'fa-cookie-bite', note: '' },
+                { id: 'pastry', name: '酥点类', icon: 'fa-pie', note: '' },
+                { id: 'snack', name: '小面包', icon: 'fa-hamburger', note: '' }
+            ],
+            products: [
+                // 蛋挞
+                { id: 1, category: 'egg_tart', name: '原味蛋挞', price: 3, unit: '个', minQty: 4, note: '' },
+                { id: 2, category: 'egg_tart', name: '巧克力流心蛋挞', price: 5, unit: '个', minQty: 4, note: '' },
+                { id: 3, category: 'egg_tart', name: '芋泥蛋挞', price: 5, unit: '个', minQty: 4, note: '' },
+                { id: 4, category: 'egg_tart', name: '黑糖珍珠蛋挞', price: 5, unit: '个', minQty: 4, note: '' },
+                { id: 5, category: 'egg_tart', name: '抹茶蛋挞', price: 5, unit: '个', minQty: 4, note: '' },
+                
+                // 馒头包子
+                { id: 6, category: 'steam_bread', name: '刀切馒头', price: 1.5, unit: '个', minQty: 1, note: '' },
+                { id: 7, category: 'steam_bread', name: '花卷馒头', price: 1.5, unit: '个', minQty: 1, note: '' },
+                { id: 8, category: 'steam_bread', name: '鲜肉包', price: 2.5, unit: '个', minQty: 1, note: '' },
+                { id: 9, category: 'steam_bread', name: '菜包', price: 2.5, unit: '个', minQty: 1, note: '' },
+                
+                // 吐司
+                { id: 10, category: 'toast', name: '原味吐司', price: 20, unit: '个', minQty: 1, note: '' },
+                { id: 11, category: 'toast', name: '全麦吐司', price: 20, unit: '个', minQty: 1, note: '' },
+                { id: 12, category: 'toast', name: '千层红豆沙吐司', price: 25, unit: '个', minQty: 1, note: '' },
+                { id: 13, category: 'toast', name: '全麦蔓越莓吐司', price: 25, unit: '个', minQty: 1, note: '' },
+                { id: 14, category: 'toast', name: '全麦核桃吐司', price: 25, unit: '个', minQty: 1, note: '' },
+                { id: 15, category: 'toast', name: '全麦蔓越莓核桃吐司', price: 30, unit: '个', minQty: 1, note: '' },
+                
+                // 蛋糕卷
+                { id: 16, category: 'cake_roll', name: '原味蛋糕卷', price: 25, unit: '个', minQty: 1, note: '' },
+                { id: 17, category: 'cake_roll', name: '抹茶蛋糕卷', price: 30, unit: '个', minQty: 1, note: '' },
+                { id: 18, category: 'cake_roll', name: '红丝绒蛋糕卷', price: 30, unit: '个', minQty: 1, note: '' },
+                { id: 19, category: 'cake_roll', name: '巧克力蛋糕卷', price: 30, unit: '个', minQty: 1, note: '' },
+                { id: 20, category: 'cake_roll', name: '香妃蛋糕卷', price: 30, unit: '个', minQty: 1, note: '咸甜口' },
+                
+                // 小餐包
+                { id: 21, category: 'bread_small', name: '原味小餐包', price: 3, unit: '个', minQty: 6, note: '' },
+                { id: 22, category: 'bread_small', name: '红豆馅小餐包', price: 5, unit: '个', minQty: 6, note: '' },
+                { id: 23, category: 'bread_small', name: '香肠小餐包', price: 5, unit: '个', minQty: 6, note: '' },
+                { id: 24, category: 'bread_small', name: '椰蓉奶黄小餐包', price: 6, unit: '个', minQty: 6, note: '' },
+                { id: 25, category: 'bread_small', name: '海盐黄油小餐包', price: 6, unit: '个', minQty: 6, note: '' },
+                { id: 26, category: 'bread_small', name: '抹茶奶酥小餐包', price: 6, unit: '个', minQty: 6, note: '' },
+                
+                // 小蛋糕
+                { id: 27, category: 'cake', name: '纸杯蛋糕', price: 5, unit: '个', minQty: 4, note: '' },
+                { id: 28, category: 'cake', name: '香妃切块蛋糕', price: 30, unit: '个', minQty: 1, note: '' },
+                { id: 29, category: 'cake', name: '6寸蛋糕胚', price: 15, unit: '个', minQty: 1, note: '无奶油' },
+                { id: 30, category: 'cake', name: '8寸蛋糕胚', price: 25, unit: '个', minQty: 1, note: '无奶油' },
+                { id: 31, category: 'cake', name: '泡芙', price: 8, unit: '个', minQty: 1, note: '' },
+                { id: 32, category: 'cake', name: '提拉米苏', price: 25, unit: '个', minQty: 1, note: '' },
+                { id: 33, category: 'cake', name: '6寸奶油蛋糕', price: 0, unit: '个', minQty: 1, note: '价格面议' },
+                { id: 34, category: 'cake', name: '8寸奶油蛋糕', price: 0, unit: '个', minQty: 1, note: '价格面议' },
+                
+                // 小饼干
+                { id: 35, category: 'cookie', name: '植物油曲奇', price: 10, unit: '份', minQty: 1, note: '' },
+                { id: 36, category: 'cookie', name: '黄油曲奇', price: 20, unit: '份', minQty: 1, note: '' },
+                { id: 37, category: 'cookie', name: '桃酥', price: 15, unit: '份', minQty: 1, note: '' },
+                
+                // 小面包
+                { id: 38, category: 'snack', name: '香肠包', price: 12, unit: '个', minQty: 3, note: '' },
+                { id: 39, category: 'snack', name: '菠萝包', price: 10, unit: '个', minQty: 3, note: '' },
+                { id: 40, category: 'snack', name: '长棍面包', price: 9, unit: '根', minQty: 1, note: '' },
+                { id: 41, category: 'snack', name: '贝果', price: 8, unit: '个', minQty: 3, note: '' }
+            ]
+        };
+
+        // Cart State
+        let cart = [];
+        let currentCategory = 'all';
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            renderCategories();
+            renderProducts();
+            loadCart();
+        });
+
+        // Render Categories
+        function renderCategories() {
+            const nav = document.getElementById('categoryNav');
+            let html = `
+                <button onclick="filterCategory('all')" class="category-btn flex-shrink-0 px-4 py-2 rounded-full text-sm font-medium ${currentCategory === 'all' ? 'active' : 'bg-gray-100 text-gray-600 hover:bg-amber-50'}" data-category="all">
+                    全部
+                </button>
+            `;
+            
+            menuData.categories.forEach(cat => {
+                const hasNote = cat.note;
+                html += `
+                    <button onclick="filterCategory('${cat.id}')" class="category-btn flex-shrink-0 px-4 py-2 rounded-full text-sm font-medium flex items-center gap-1 ${currentCategory === cat.id ? 'active' : 'bg-gray-100 text-gray-600 hover:bg-amber-50'}" data-category="${cat.id}">
+                        ${cat.name}
+                        ${hasNote ? `<span class="text-xs opacity-75">(${cat.note})</span>` : ''}
+                    </button>
+                `;
+            });
+            
+            nav.innerHTML = html;
+        }
+
+        // Filter Category
+        function filterCategory(categoryId) {
+            currentCategory = categoryId;
+            
+            // Update active state
+            document.querySelectorAll('.category-btn').forEach(btn => {
+                if (btn.dataset.category === categoryId) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+            
+            renderProducts();
+        }
+
+        // Render Products
+        function renderProducts() {
+            const list = document.getElementById('productList');
+            let products = currentCategory === 'all' 
+                ? menuData.products 
+                : menuData.products.filter(p => p.category === currentCategory);
+            
+            let html = '';
+            
+            products.forEach(product => {
+                const cartItem = cart.find(item => item.id === product.id);
+                const quantity = cartItem ? cartItem.quantity : 0;
+                
+                // Check if price is negotiable
+                const hasNegotiablePrice = product.price === 0;
+                
+                html += `
+                    <div class="product-card glass-card rounded-2xl p-4">
+                        <div class="flex items-start justify-between">
+                            <div class="flex-1">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <h3 class="font-bold text-gray-800">${product.name}</h3>
+                                    ${product.note ? `<span class="special-badge">${product.note}</span>` : ''}
+                                    ${product.minQty > 1 ? `<span class="text-xs text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">${product.minQty}个起</span>` : ''}
+                                </div>
+                                <p class="text-2xl font-bold text-orange-500 mt-2">
+                                    ${hasNegotiablePrice ? '<span class="text-amber-600">价格面议</span>' : `¥${product.price}`}
+                                    ${!hasNegotiablePrice ? `<span class="text-sm text-gray-400 font-normal">/${product.unit}</span>` : ''}
+                                </p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                ${quantity > 0 ? `
+                                    <button onclick="updateQuantity(${product.id}, -1)" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center transition-colors">
+                                        <i class="fas fa-minus text-gray-500 text-xs"></i>
+                                    </button>
+                                    <span class="w-8 text-center font-bold text-lg">${quantity}</span>
+                                ` : ''}
+                                <button onclick="addToCart(${product.id})" class="add-btn w-8 h-8 rounded-full flex items-center justify-center">
+                                    <i class="fas fa-plus text-white text-sm"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            list.innerHTML = html;
+        }
+
+        // Add to Cart
+        function addToCart(productId) {
+            const product = menuData.products.find(p => p.id === productId);
+            if (!product) return;
+            
+            // If price is 0 (negotiable), prompt for price
+            if (product.price === 0) {
+                const customPrice = prompt(`${product.name}价格面议，请输入您意向的价格（选填）：`, '');
+                if (customPrice === null) return; // User cancelled
+                product.tempCustomPrice = customPrice ? parseFloat(customPrice) : null;
+            }
+            
+            const existingItem = cart.find(item => item.id === productId);
+            
+            if (existingItem) {
+                existingItem.quantity += 1;
+            } else {
+                cart.push({
+                    id: product.id,
+                    name: product.name,
+                    price: product.price,
+                    unit: product.unit,
+                    minQty: product.minQty,
+                    note: product.note,
+                    customPrice: product.tempCustomPrice || null
+                });
+            }
+            
+            saveCart();
+            renderProducts();
+            updateCartUI();
+            showToast(`${product.name} 已加入购物车`);
+        }
+
+        // Update Quantity
+        function updateQuantity(productId, delta) {
+            const item = cart.find(i => i.id === productId);
+            if (!item) return;
+            
+            item.quantity += delta;
+            
+            if (item.quantity <= 0) {
+                cart = cart.filter(i => i.id !== productId);
+            }
+            
+            saveCart();
+            renderProducts();
+            updateCartUI();
+        }
+
+        // Remove from Cart
+        function removeFromCart(productId) {
+            cart = cart.filter(i => i.id !== productId);
+            saveCart();
+            renderProducts();
+            updateCartUI();
+        }
+
+        // Update Cart UI
+        function updateCartUI() {
+            const count = cart.reduce((sum, item) => sum + (item.quantity || 0), 0);
+            const total = cart.reduce((sum, item) => {
+                const price = item.price === 0 ? (item.customPrice || 0) : (item.price || 0);
+                return sum + price * (item.quantity || 0);
+            }, 0);
+            
+            // Update header badge
+            const badge = document.getElementById('cartCount');
+            badge.textContent = count;
+            badge.classList.toggle('hidden', count === 0);
+            
+            // Update floating button
+            const floatingBtn = document.getElementById('floatingCart');
+            const floatingCount = document.getElementById('floatingCartCount');
+            const floatingTotal = document.getElementById('floatingCartTotal');
+            
+            if (count > 0) {
+                floatingBtn.classList.remove('hidden');
+                floatingCount.textContent = count;
+                floatingTotal.textContent = `¥${total.toFixed(0)}`;
+            } else {
+                floatingBtn.classList.add('hidden');
+            }
+            
+            // Update cart sidebar
+            renderCartItems();
+        }
+
+        // Render Cart Items
+        function renderCartItems() {
+            const container = document.getElementById('cartItems');
+            const emptyCart = document.getElementById('emptyCart');
+            const customerForm = document.getElementById('customerForm');
+            const submitBtn = document.getElementById('submitBtn');
+            
+            if (cart.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-12">
+                        <i class="fas fa-shopping-basket text-6xl text-amber-200 mb-4"></i>
+                        <p class="text-gray-400">购物车空空如也~</p>
+                        <p class="text-sm text-gray-400 mt-2">快去挑选美味吧！</p>
+                    </div>
+                `;
+                customerForm.classList.add('hidden');
+                submitBtn.disabled = true;
+                return;
+            }
+            
+            let html = '';
+            let total = 0;
+            let totalCount = 0;
+            
+            cart.forEach(item => {
+                const price = (item.price === 0 || item.price) ? (item.price || item.customPrice || 0) : (item.customPrice || item.price || 0);
+                const itemTotal = (price || 0) * (item.quantity || 0);
+                total += itemTotal;
+                totalCount += (item.quantity || 0);
+                
+                const displayPrice = price > 0 ? price : (item.customPrice || 0);
+                
+                html += `
+                    <div class="bg-amber-50/50 rounded-xl p-3">
+                        <div class="flex items-start justify-between">
+                            <div class="flex-1">
+                                <h4 class="font-medium text-gray-800">${item.name}</h4>
+                                <p class="text-sm text-gray-500">${item.note || item.unit} · ¥${displayPrice} × ${item.quantity}</p>
+                            </div>
+                            <div class="text-right">
+                                <p class="font-bold text-orange-500">¥${displayPrice > 0 ? itemTotal.toFixed(0) : '面议'}</p>
+                                <div class="flex items-center gap-1 mt-1">
+                                    <button onclick="updateQuantity(${item.id}, -1)" class="w-6 h-6 rounded-full bg-white hover:bg-gray-100 flex items-center justify-center transition-colors">
+                                        <i class="fas fa-minus text-gray-400 text-xs"></i>
+                                    </button>
+                                    <span class="w-6 text-center text-sm font-medium">${item.quantity}</span>
+                                    <button onclick="updateQuantity(${item.id}, 1)" class="w-6 h-6 rounded-full bg-white hover:bg-gray-100 flex items-center justify-center transition-colors">
+                                        <i class="fas fa-plus text-gray-400 text-xs"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            container.innerHTML = html;
+            
+            // Update totals
+            document.getElementById('totalCount').textContent = totalCount;
+            document.getElementById('totalPrice').textContent = `¥${total > 0 ? total.toFixed(0) : '0'}`;
+            
+            // Show customer form
+            customerForm.classList.remove('hidden');
+            submitBtn.disabled = false;
+        }
+
+        // Toggle Cart
+        function toggleCart() {
+            const sidebar = document.getElementById('cartSidebar');
+            const overlay = document.getElementById('cartOverlay');
+            
+            sidebar.classList.toggle('open');
+            overlay.classList.toggle('show');
+            
+            // Prevent body scroll when cart is open
+            document.body.style.overflow = sidebar.classList.contains('open') ? 'hidden' : '';
+        }
+
+        // Submit Order
+        function submitOrder() {
+            const name = document.getElementById('customerName').value.trim();
+            const phone = document.getElementById('customerPhone').value.trim();
+            const pickupTime = document.getElementById('pickupTime').value;
+            const note = document.getElementById('customerNote').value.trim();
+            
+            if (!name) {
+                alert('请填写您的称呼');
+                return;
+            }
+            
+            // Generate order
+            const order = generateOrderText(name, phone, pickupTime, note);
+            
+            // Show confirmation modal
+            showOrderModal(order);
+        }
+
+        // Generate Order Text
+        function generateOrderText(name, phone, pickupTime, note) {
+            let text = `🍞 萌甜烘焙订单\n`;
+            text += `━━━━━━━━━━━━━━━━\n`;
+            text += `👤 顾客：${name}\n`;
+            if (phone) text += `📞 电话：${phone}\n`;
+            text += `⏰ 取餐：${pickupTime}\n`;
+            text += `━━━━━━━━━━━━━━━━\n`;
+            text += `📦 订单明细：\n`;
+            
+            let total = 0;
+            cart.forEach(item => {
+                const price = item.price === 0 ? (item.customPrice || 0) : (item.price || 0);
+                const itemTotal = price * (item.quantity || 0);
+                total += itemTotal;
+                const displayPrice = price > 0 ? `¥${price}` : '面议';
+                const displayTotal = price > 0 ? `¥${itemTotal.toFixed(0)}` : '面议';
+                text += `${item.name} × ${item.quantity} 份\n`;
+                text += `   单价 ${displayPrice}，小计 ${displayTotal}\n`;
+            });
+            
+            text += `━━━━━━━━━━━━━━━━\n`;
+            text += `💰 合计：¥${total > 0 ? total.toFixed(0) : '待定'}\n`;
+            
+            if (note) {
+                text += `📝 备注：${note}\n`;
+            }
+            
+            text += `━━━━━━━━━━━━━━━━\n`;
+            text += `⏱️ 下单时间：${new Date().toLocaleString('zh-CN')}\n`;
+            
+            return text;
+        }
+
+        // Show Order Modal
+        function showOrderModal(orderText) {
+            const modal = document.getElementById('orderModal');
+            const summary = document.getElementById('orderSummary');
+            
+            // Format for display
+            let displayText = orderText.replace(/\n/g, '<br>').replace(/━━━━━━━━━━━━━━━━/g, '<hr class="border-dashed border-amber-200 my-2">');
+            summary.innerHTML = displayText;
+            
+            // Store order text for copy/email
+            modal.dataset.orderText = orderText;
+            
+            modal.classList.remove('hidden');
+            toggleCart();
+        }
+
+        // Close Order Modal
+        function closeOrderModal() {
+            document.getElementById('orderModal').classList.add('hidden');
+            
+            // Clear cart after order submitted
+            cart = [];
+            saveCart();
+            renderProducts();
+            updateCartUI();
+            
+            // Clear form
+            document.getElementById('customerName').value = '';
+            document.getElementById('customerPhone').value = '';
+            document.getElementById('pickupTime').value = '尽快';
+            document.getElementById('customerNote').value = '';
+        }
+
+        // Copy Order
+        function copyOrder() {
+            const orderText = document.getElementById('orderModal').dataset.orderText;
+            navigator.clipboard.writeText(orderText).then(() => {
+                showToast('订单已复制到剪贴板');
+            }).catch(() => {
+                alert('复制失败，请手动复制');
+            });
+        }
+
+        // Send WeChat Notification via Server酱
+        function sendWechat() {
+            const orderText = document.getElementById('orderModal').dataset.orderText;
+            const subject = '【萌甜烘焙】新订单';
+            
+            // 使用 Server酱 发送微信推送
+            const sendkey = 'SCT335806T0WTrkDeKiu8uVDZIsnU3ib9I';
+            const url = `https://sctapi.ftqq.com/${sendkey}.send?title=${encodeURIComponent(subject)}&desp=${encodeURIComponent(orderText)}`;
+            
+            // 显示发送中提示
+            const btn = event.target;
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>发送中...';
+            btn.disabled = true;
+            
+            fetch(url)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.code === 0) {
+                        showToast('已推送到微信！');
+                    } else {
+                        showToast('推送失败：' + (data.message || '请检查网络'));
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    showToast('推送失败，请检查网络');
+                })
+                .finally(() => {
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                });
+        }
+
+        // Send Email via 163邮箱网页版
+        function sendEmail() {
+            const orderText = document.getElementById('orderModal').dataset.orderText;
+            const subject = '【萌甜烘焙】新订单 - ' + new Date().toLocaleDateString('zh-CN');
+            
+            // 复制邮件内容到剪贴板
+            navigator.clipboard.writeText(orderText).then(() => {
+                // 打开163邮箱写邮件页面
+                window.open('https://mail.163.com/', '_blank');
+                showToast('邮件内容已复制，请粘贴发送！');
+            }).catch(() => {
+                // 如果复制失败，直接打开邮箱
+                const body = encodeURIComponent(orderText);
+                window.open(`https://mail.163.com/compose/?subject=${encodeURIComponent(subject)}&to=17858860912@163.com`, '_blank');
+            });
+        }
+
+        // Save Cart to LocalStorage
+        function saveCart() {
+            localStorage.setItem('mengtian_cart', JSON.stringify(cart));
+        }
+
+        // Load Cart from LocalStorage
+        function loadCart() {
+            const saved = localStorage.getItem('mengtian_cart');
+            if (saved) {
+                try {
+                    cart = JSON.parse(saved);
+                } catch (e) {
+                    cart = [];
+                }
+            }
+        }
+
+        // Show Toast
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = message;
+            toast.classList.remove('hidden');
+            
+            setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3000);
+        }
+
+        // Format price display
+        function formatPrice(price) {
+            return price % 1 !== 0 ? price.toFixed(1) : price.toFixed(0);
+        }
+    </script>
+</body>
+</html>
